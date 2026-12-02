@@ -574,6 +574,7 @@ function isFolder() {
 		"09_worktime",
 		"10_layout",
 		"11_resources",
+		"19_planning_engine",
 		"20_multiple",
 		"50_showcase"
 	];

@@ -1,3 +1,10 @@
+### 10.1.1
+
+- Fix the issue where the evaluation version of Gantt for Node.js failed to load with the "Class constructor cannot be invoked without 'new'" error
+- Fix the issue where React Gantt, Vue Gantt, and Angular Gantt expanded a collapsed task again when they re-applied the task from the `tasks` prop, for example, after an edit, undo, or redo
+- Fix the issue where Auto Scheduling with `gap_behavior: "compress"` moved a subtask of a project with an incoming Finish-to-Finish or Start-to-Finish link later on every autoSchedule() call
+- Fix the issue where a task with the "day" duration_unit lost one day of duration when it started after 12:00 on a non-working day
+
 ### 10.1.0
 
 - Add accessibility settings for screen-reader announcements, grid semantics, increased text contrast in the Terrace skin, and non-colour cues
