@@ -1,3 +1,4 @@
+import { isBuiltinTemplate } from "../../utils/template_security";
 
 export default function extendGantt(gantt: any, dp: any) {
 	gantt.getUserData = function(id, name, store) {
@@ -51,7 +52,16 @@ export default function extendGantt(gantt: any, dp: any) {
 
 		const task = gantt.getTask(rowId);
 		task.$dataprocessor_class = classname;
-		gantt.refreshTask(rowId);
+		// The built-in link renderer does not use the save status. Custom filters,
+		// templates and layers can read it and still require the regular refresh.
+		const { link_class, drag_link } = gantt.templates;
+		const refreshLinks = gantt._hasCustomDisplayFilters() ||
+			(link_class && !isBuiltinTemplate(link_class)) ||
+			!isBuiltinTemplate(drag_link) ||
+			!isBuiltinTemplate(gantt.ext.accessibility?.labels.link) ||
+			gantt._getLinkLayers?.().some(layer => !layer.usesBuiltinLinkRenderer);
+
+		gantt.refreshTask(rowId, !!refreshLinks);
 	};
 
 	gantt._sendTaskOrder = function(id, item){

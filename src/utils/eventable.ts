@@ -7,6 +7,7 @@ interface EventStorage {
 	addEvent(handler: GanttCallback, settings?: HandlerSettings | string): EventId | false;
 	removeEvent(id: EventId): void;
 	clear(): void;
+	getHandlers(): GanttCallback[];
 }
 
 interface EventHostType {
@@ -59,6 +60,24 @@ const listenerKey = function(eventName: string, memoize?: boolean): string {
 	}
 	return key;
 };
+
+const eventHosts = new WeakMap<object, EventHostType>();
+const builtinEventHandlers = new WeakSet<GanttCallback>();
+
+export function markBuiltinEventHandler<T extends GanttCallback>(handler: T): T {
+	builtinEventHandlers.add(handler);
+	return handler;
+}
+
+// Capture the core handlers. Extensions initialized later can mark their own handlers.
+export function watchAdditionalHandlers(target: object, eventName: string): () => boolean {
+	const host = eventHosts.get(target);
+	const key = listenerKey(eventName);
+	const initial = new Set(host?.listeners[key]?.getHandlers());
+	return () => host?.listeners[key]?.getHandlers().some(handler =>
+		!initial.has(handler) && !builtinEventHandlers.has(handler)
+	) ?? false;
+}
 
 const createEventStorage = function(obj: unknown): EventStorage {
 	let handlers: Record<string, GanttCallback> = {};
@@ -118,6 +137,8 @@ const createEventStorage = function(obj: unknown): EventStorage {
 		}
 	};
 
+	eventStorage.getHandlers = () => Object.values(handlers);
+
 	eventStorage.clear = function(): void {
 		handlers = {};
 		handlerIds = null;
@@ -128,6 +149,7 @@ const createEventStorage = function(obj: unknown): EventStorage {
 
 function makeEventable<T extends Record<string, any>>(obj: T): asserts obj is T & EventableObject {
 	const eventHost = new (EventHost as unknown as { new(): EventHostType })();
+	eventHosts.set(obj, eventHost);
 	const target = obj as T & Partial<EventableObject>;
 	target.attachEvent = function(eventName: string, handler: GanttCallback, settings?: HandlerSettings | string): EventId {
 		eventName = listenerKey(eventName, true);

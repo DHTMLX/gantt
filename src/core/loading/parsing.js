@@ -1,3 +1,4 @@
+import { watchAdditionalHandlers } from "../../utils/eventable";
 import * as helpers from "../../utils/helpers";
 
 export default function(gantt) {
@@ -137,6 +138,8 @@ export default function(gantt) {
 	gantt.attachEvent("onBeforeTaskDisplay", function (id, task) {
 		return !task.$ignore;
 	});
+
+	gantt._hasTaskDisplayHandlers = watchAdditionalHandlers(gantt, "onBeforeTaskDisplay");
 
 	function jsonParseError(data){
 		gantt.assert(false, "Can't parse data: incorrect value of gantt.parse or gantt.load method. "

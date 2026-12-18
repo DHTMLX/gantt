@@ -3,6 +3,12 @@ import getVisibleRange from "./viewport/factory/get_visible_link_range";
 import { childrenHaveBaselines, getMaxParentHeight } from "./baseline_helper";
 
 
+const builtinLinkRenderers = new WeakSet();
+
+export function isBuiltinLinkRenderer(renderer) {
+	return builtinLinkRenderers.has(renderer);
+}
+
 function createLinkRender(gantt){
 
 function _render_link_element(link, view, config) {
@@ -672,6 +678,7 @@ function getMilestonePosition(task, view, config){
 }
 
 
+builtinLinkRenderers.add(_render_link_element);
 return {
 	render: _render_link_element,
 	update: null,

@@ -17,13 +17,29 @@ interface ITooltipConfig {
 	global: boolean;
 }
 
+interface TooltipTarget {
+	node: HTMLElement;
+	config: ITooltipConfig;
+	identity?: { attribute: string; id: string; view: Element };
+}
+
+interface TrackerListeners {
+	root: HTMLElement;
+	tooltip: HTMLElement;
+	move: (event: MouseEvent) => void;
+	leave: (event: MouseEvent) => void;
+}
+
 export class TooltipManager{
 	tooltip: Tooltip;
 	protected _domEvents: any;
-	private _listeners: object = {};
+	private _listeners = new Map<string, TrackerListeners>();
 	private _gantt: any;
-	private delayShow: any;
-	private delayHide: any;
+	private delayShow: ReturnType<typeof helpers.delay<(event: MouseEvent, html: string, target: TooltipTarget) => void>>;
+	private delayHide: ReturnType<typeof helpers.delay<() => void>>;
+	private _hideOnLeave = false;
+	private _pointer?: Pick<MouseEvent, "clientX" | "clientY">;
+	private _shownTarget?: { event: MouseEvent; target: TooltipTarget };
 
 	constructor(gantt: any) {
 		this.tooltip = new Tooltip(gantt);
@@ -43,12 +59,50 @@ export class TooltipManager{
 	}
 
 	destructor(): void{
+		this.delayShow.$cancelTimeout();
+		this.delayHide.$cancelTimeout();
 		this.tooltip.hide();
 		this._domEvents.detachAll();
+		this._listeners.clear();
 	}
 	hideTooltip(): void{
+		this._hideOnLeave = false;
 		this.delayHide();
 	}
+
+	/** @internal */
+	handleScroll(vertical: boolean): void {
+		const shown = this._shownTarget;
+		const pointer = this._pointer;
+		if (!vertical && shown && pointer && this.tooltip.isShowingFor(shown.event)) {
+			const { config, node: previous } = shown.target;
+			const root = config.global ? document.body : (this._gantt.$root as HTMLElement);
+			const documentRoot = root.getRootNode() as Document | ShadowRoot;
+			const { clientX, clientY } = pointer;
+			// Scroll can move or replace elements without dispatching a mousemove.
+			let node = documentRoot.elementFromPoint(clientX, clientY);
+			const tooltip = this.tooltip.getNode();
+			if (tooltip.contains(node)) {
+				node = documentRoot.elementsFromPoint(clientX, clientY)
+					.find(element => !tooltip.contains(element));
+			}
+			const match = node && root.contains(node) && node.closest(config.selector);
+			if (match && this._isSameTarget(previous, match, shown.target)) {
+				return;
+			}
+		}
+		this.hideTooltip();
+	}
+
+	private _isSameTarget(previous: Element, current: Element, target: TooltipTarget): boolean {
+		const identity = target.identity;
+		if (identity) {
+			return current.getAttribute(identity.attribute) === identity.id &&
+				current.closest(".gantt_grid_data, .gantt_data_area") === identity.view;
+		}
+		return previous === current;
+	}
+
 	attach(config: ITrackerTarget): void {
 		let root = document.body;
 		const gantt = this._gantt;
@@ -56,49 +110,59 @@ export class TooltipManager{
 			root = gantt.$root;
 		}
 
-		let watchableTarget = null;
-		const handler = (event) => {
+		const tooltip = this.tooltip.getNode();
+		let watchableTarget: HTMLElement | null = null;
+		const leaveTarget = (event: MouseEvent) => {
+			const target = watchableTarget;
+			watchableTarget = null;
+			if (target) {
+				config.onmouseleave(event, target);
+			}
+		};
+		const leave = (event: MouseEvent) => {
+			// The popup is attached to the body and can be outside the tracking root.
+			if (watchableTarget &&
+				!domHelpers.isChildOf(event.relatedTarget, root) &&
+				!domHelpers.isChildOf(event.relatedTarget, tooltip)) {
+				leaveTarget(event);
+			}
+		};
+		const move = (event: MouseEvent) => {
 			const eventTarget = domHelpers.getTargetNode(event);
 			const targetNode = domHelpers.closest(eventTarget, config.selector);
-			if(domHelpers.isChildOf(eventTarget, this.tooltip.getNode())){
+			if(domHelpers.isChildOf(eventTarget, tooltip)){
 				return;
 			}
 
-			const doOnMouseEnter = () => {
+			if (targetNode && targetNode === watchableTarget) {
+				config.onmousemove(event, targetNode);
+				return;
+			}
+
+			if (watchableTarget) {
+				leaveTarget(event);
+			}
+			if (targetNode) {
 				watchableTarget = targetNode;
 				config.onmouseenter(event, targetNode);
-			};
-
-			if(watchableTarget){
-				if(targetNode && targetNode === watchableTarget){
-					config.onmousemove(event, targetNode);
-				}else{
-					config.onmouseleave(event, watchableTarget);
-					watchableTarget = null;
-
-					if(targetNode && targetNode !== watchableTarget){
-						doOnMouseEnter();
-					}
-				}
-			}else{
-				if(targetNode){
-					doOnMouseEnter();
-				}
 			}
 		};
 
 		this.detach(config.selector);
-		this._domEvents.attach(root, "mousemove", handler);
-		this._listeners[config.selector] = {
-			node: root,
-			handler
-		};
+		this._domEvents.attach(root, "mousemove", move);
+		this._domEvents.attach(root, "mouseleave", leave);
+		this._domEvents.attach(tooltip, "mouseleave", leave);
+		this._listeners.set(config.selector, { root, tooltip, move, leave });
 	}
 
 	detach(selector: string): void {
-		const listener = this._listeners[selector];
-		if(listener){
-			this._domEvents.detach(listener.node, "mousemove", listener.handler);
+		const listeners = this._listeners.get(selector);
+		if(listeners){
+			const { root, tooltip, move, leave } = listeners;
+			this._domEvents.detach(root, "mousemove", move);
+			this._domEvents.detach(root, "mouseleave", leave);
+			this._domEvents.detach(tooltip, "mouseleave", leave);
+			this._listeners.delete(selector);
 		}
 	}
 
@@ -113,29 +177,33 @@ export class TooltipManager{
 			}
 			return clone;
 		};
+		const show = (event: MouseEvent, node: HTMLElement): boolean => {
+			this._pointer = event;
+			const html = config.html(event, node);
+			if (html) {
+				this.delayShow(cloneDomEvent(event), html, { node, config });
+			}
+			return !!html;
+		};
+		const leave = (event: MouseEvent) => {
+			this._pointer = event;
+			this.delayShow.$cancelTimeout();
+			if (!this.delayHide.$pending) {
+				this._hideOnLeave = true;
+				this.delayHide();
+			}
+		};
 		this._initDelayedFunctions();
 		this.attach({
 			selector: config.selector,
 			global: config.global,
-			onmouseenter:(event: MouseEvent, node: HTMLElement) => {
-				const html = config.html(event, node);
-				if(html){
-					this.delayShow(cloneDomEvent(event), html);
-				}
-			},
+			onmouseenter: show,
 			onmousemove:(event: MouseEvent, node: HTMLElement) => {
-				const html = config.html(event, node);
-				if(html){
-					this.delayShow(cloneDomEvent(event), html);
-				}else{
-					this.delayShow.$cancelTimeout();
-					this.delayHide();
+				if(!show(event, node)){
+					leave(event);
 				}
 			},
-			onmouseleave:() => {
-				this.delayShow.$cancelTimeout();
-				this.delayHide();
-			}
+			onmouseleave: leave
 		});
 	}
 
@@ -150,17 +218,36 @@ export class TooltipManager{
 		}
 		this.tooltip.hide();
 
-		this.delayShow = helpers.delay((event: MouseEvent, html: string) => {
+		this.delayShow = helpers.delay((event: MouseEvent, html: string, target: TooltipTarget) => {
 			if(gantt.callEvent("onBeforeTooltip", [event]) === false) {
 				this.tooltip.hide();
 			} else {
+				// A replacement tooltip can supersede the pending hide once it is ready.
+				if (this._hideOnLeave && this.delayHide.$pending) {
+					this.delayHide.$cancelTimeout();
+				}
 				this.tooltip.setContent(html);
 				this.tooltip.show(event);
+				const view = target.node.closest(".gantt_grid_data, .gantt_data_area");
+				if (view) {
+					const { task_attribute, link_attribute } = gantt.config;
+					for (const attribute of [task_attribute, link_attribute]) {
+						const id = target.node.getAttribute(attribute);
+						if (id !== null) {
+							target.identity = { attribute, id, view };
+							break;
+						}
+					}
+				}
+				this._shownTarget = { event, target };
 			}
 		}, gantt.config.tooltip_timeout || 1);
 
 		this.delayHide = helpers.delay(() => {
-			this.delayShow.$cancelTimeout();
+			if (!this._hideOnLeave) {
+				this.delayShow.$cancelTimeout();
+			}
+			this._shownTarget = undefined;
 			this.tooltip.hide();
 		}, gantt.config.tooltip_hide_timeout || 1);
 	}

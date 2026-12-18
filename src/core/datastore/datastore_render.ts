@@ -22,6 +22,7 @@ interface DataLayer {
 interface DataRenderer {
 	getLayers(): DataLayer[];
 	onUpdateRequest?: (layer: DataLayer) => void;
+	onRenderRequest?: (layer: DataLayer) => void;
 }
 
 const storeRenderCreator = function(name: string, gantt: GanttInternal): void{
@@ -40,7 +41,9 @@ const storeRenderCreator = function(name: string, gantt: GanttInternal): void{
 			}
 		},
 		renderItems: function(renderer: DataRenderer): void{
-			const renderers = renderer.getLayers();
+			itemRepainter.renderLayers(renderer.getLayers());
+		},
+		renderLayers: function(renderers: DataLayer[]): void{
 			for (let i = 0; i < renderers.length; i++) {
 				renderers[i].clear();
 			}
@@ -128,6 +131,12 @@ const storeRenderCreator = function(name: string, gantt: GanttInternal): void{
 		if(renderer){
 			renderer.onUpdateRequest = function(layer: DataLayer): void{
 				itemRepainter.updateItems(layer);
+			};
+			// a layer added after its view was rendered; inside batchUpdate the closing render draws it
+			renderer.onRenderRequest = function(layer: DataLayer): void{
+				if(!skipRepaint(gantt)){
+					itemRepainter.renderLayers([layer]);
+				}
 			};
 		}
 	});

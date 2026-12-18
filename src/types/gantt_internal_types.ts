@@ -18,6 +18,8 @@ export interface GanttInternal extends Omit <GanttStatic, "ext"> {
 	getDatastore(name: string): DatastoreInternal | TreeDatastoreInternal;
 	getState(name?: string): any;
 
+	_hasTaskDisplayHandlers(): boolean;
+	_hasCustomDisplayFilters(): boolean;
 	_clear_data(): void;
 	_correct_dst_change(date: Date, prevOffset: number, step: number, unit: string): Date;
 	_getAutoSchedulingConfig(): { schedule_on_parse?: boolean };
