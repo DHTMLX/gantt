@@ -1,3 +1,4 @@
+import { watchAdditionalHandlers } from "../../utils/eventable";
 import * as utils from "../../utils/utils";
 import facadeFactory from "./../facades/datastore";
 import calculateScaleRange from "../gantt_data_range";
@@ -342,6 +343,12 @@ function initDataStores(gantt: GanttInternal): void{
 			"onAfterUnselect":"onTaskUnselected"
 		}
 	});
+
+	const hasLinkDisplayHandlers = watchAdditionalHandlers(gantt, "onBeforeLinkDisplay");
+	const hasTaskStoreFilters = watchAdditionalHandlers(tasksStore, "onFilterItem");
+	const hasLinkStoreFilters = watchAdditionalHandlers(linksStore, "onFilterItem");
+	gantt._hasCustomDisplayFilters = () => gantt._hasTaskDisplayHandlers() ||
+		hasLinkDisplayHandlers() || hasTaskStoreFilters() || hasLinkStoreFilters();
 
 	gantt.$data = {
 		tasksStore: tasksStore as TreeDatastoreInternal,

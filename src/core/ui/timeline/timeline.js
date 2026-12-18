@@ -872,6 +872,11 @@ Timeline.prototype = {
 		return this._tasks;
 	},
 
+	// task positions need the scales, which only setSize of the visible timeline calculates
+	hasScales: function(){
+		return !!this._scales;
+	},
+
 	_getScales: function _get_scales() {
 		var config = this.$getConfig();
 		var helpers = this.$scaleHelper;

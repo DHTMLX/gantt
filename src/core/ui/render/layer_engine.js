@@ -101,7 +101,40 @@ var layerFactory = function(gantt){
 				this._add(config);
 				return (config ? config.id : undefined);
 			},
+			// Only addTaskLayer and addLinkLayer call this: a view adds its own layers before it is sized,
+			// and the full render after that draws them.
+			renderAddedLayer: function(id){
+				var renderer = this.renderers[id];
+				if(!renderer || !this._isRendered(renderer)){
+					return;
+				}
+				try{
+					this.onRenderRequest(renderer);
+				}catch(e){
+					// the caller gets no id to remove a layer that failed to draw
+					this.removeLayer(id);
+					throw e;
+				}
+			},
+			// A layer gets its node cache from a full render, so a view has been rendered once another layer of
+			// the same view has one. A hidden view, or a timeline without scales yet, waits for the next one.
+			_isRendered: function(newLayer){
+				var view = newLayer.get_view();
+				if (!view || (view.isVisible && !view.isVisible()) || (view.hasScales && !view.hasScales())) {
+					return false;
+				}
+				for (var i in this.renderers) {
+					var renderer = this.renderers[i];
+					if (renderer !== newLayer && renderer.rendered && renderer.get_view() === view) {
+						return true;
+					}
+				}
+				return false;
+			},
 			onUpdateRequest: function(layer){
+
+			},
+			onRenderRequest: function(layer){
 
 			},
 

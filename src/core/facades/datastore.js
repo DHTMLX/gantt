@@ -134,7 +134,7 @@ var createDatastoreFacade = function(){
 			this.$data.tasksStore.refresh(taskId, !!this.getState("tasksDnd").drag_id || refresh_links === false);// do quick refresh during drag and drop
 			refreshLinks();
 		}else if(this.isTaskExists(taskId) && this.isTaskExists(this.getParent(taskId)) && !this._bulk_dnd){
-			this.refreshTask(this.getParent(taskId));
+			this.refreshTask(this.getParent(taskId), refresh_links);
 
 			var hasSplitParent = false;
 			this.eachParent(function(parent){

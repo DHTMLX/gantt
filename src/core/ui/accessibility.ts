@@ -1,3 +1,4 @@
+import { markBuiltinTemplate } from "../../utils/template_security";
 import isHeadless from "../../utils/is_headless";
 
 export interface IAccessibilityLabels {
@@ -201,12 +202,13 @@ function taskDescription(task: any): string {
 				return taskDescription(task);
 			},
 
-			link(link: any): string {
+			// GS-3343. Marking built-in template so that the Data Processor ignores it
+			link: markBuiltinTemplate(function(link: any): string {
 				const linkTypes = gantt.config.links;
 				const toStart = link.type == linkTypes.finish_to_start || link.type == linkTypes.start_to_start;
 				const fromStart = link.type == linkTypes.start_to_start || link.type == linkTypes.start_to_finish;
 				return gantt.locale.labels.link + " " + gantt.templates.drag_link(link.source, fromStart, link.target, toStart);
-			},
+			}),
 
 			timelineCell(date: Date, scale: any, precomputedText?: string): string {
 				if(precomputedText !== undefined){

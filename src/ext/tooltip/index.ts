@@ -51,8 +51,8 @@ gantt.attachEvent("onBeforeTooltip", function() {
 	}
 });
 
-gantt.attachEvent("onGanttScroll", function(){
-	tooltipManager.hideTooltip();
+gantt.attachEvent("onGanttScroll", function(_oldX: number, oldY: number, _newX: number, newY: number){
+	tooltipManager.handleScroll(oldY !== newY);
 });
 
 }

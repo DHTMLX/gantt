@@ -1,3 +1,4 @@
+import { isBuiltinLinkRenderer } from "./link_render";
 import genericViewPortChecker from "./viewport/is_in_viewport";
 import isLegacyRender from "./is_legacy_smart_render";
 import basicGetRectangle from "./viewport/get_grid_row_rectangle";
@@ -57,6 +58,7 @@ var rendererFactory = function(gantt){
 			node.setAttribute(gantt.config.layer_attribute, true);
 
 		task_area_renderers[id] = {
+			usesBuiltinLinkRenderer: isBuiltinLinkRenderer(renderMethod) && !renderCallbackMethod,
 			render_item: function (item, container, viewPort, layerView, viewConfig) {
 				container = container || node;
 				if (filter) {
@@ -304,6 +306,9 @@ var rendererFactory = function(gantt){
 				} else {
 					this.render_item(item, container || node);
 				}
+			},
+			get_view: function () {
+				return getView(layer);
 			},
 			change_id: function (oldid, newid) {
 				this.rendered[newid] = this.rendered[oldid];

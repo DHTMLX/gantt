@@ -128,9 +128,10 @@ export default function(gantt) {
 			},
 
 			time_picker: d(c.time_picker),
-			link_class: function (link) {
+			// GS-3343. Marking built-in templates so that the Data Processor ignores them
+			link_class: markBuiltinTemplate(function (link) {
 				return "";
-			},
+			}),
 			link_description: markBuiltinTemplate(function (link) {
 				var from = gantt.getTask(link.source),
 					to = gantt.getTask(link.target);

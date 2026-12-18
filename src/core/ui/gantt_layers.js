@@ -116,7 +116,9 @@ var createLayerEngine = function(gantt){
 					}
 					config.view = "timeline";
 
-					return taskLayers.addLayer(config);
+					const id = taskLayers.addLayer(config);
+					taskLayers.renderAddedLayer(id);
+					return id;
 				},
 
 				_getTaskLayers: function(){
@@ -149,7 +151,9 @@ var createLayerEngine = function(gantt){
 							config.renderer.isInViewPort = isLinkInViewport;
 						}
 					}
-					return linkLayers.addLayer(config);
+					const id = linkLayers.addLayer(config);
+					linkLayers.renderAddedLayer(id);
+					return id;
 				},
 
 				_getLinkLayers: function(){

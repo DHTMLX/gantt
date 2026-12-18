@@ -1,3 +1,14 @@
+### 10.1.2
+
+- Add MIT-licensed Community wrappers for React, Vue, and Angular
+- The PRO and private evaluation wrappers now install the matching Gantt core as a dependency. The public npm trials still bundle the core. See the wrapper migration notes
+
+- Fix the issue where horizontal scrolling hid the tooltip even when the pointer stayed over the same task
+- Fix the issue where React Gantt kept `external_render` portals after Gantt removed their containers
+- Fix the issue where a task layer or link layer added after the first render remained invisible until the next `gantt.render()` call
+- Fix the issue where the tooltip stayed visible when the pointer left the Gantt container or browser window
+- Speed up task edits with Auto Scheduling and DataProcessor by avoiding redundant link repaints
+
 ### 10.1.1
 
 - Fix the issue where the evaluation version of Gantt for Node.js failed to load with the "Class constructor cannot be invoked without 'new'" error

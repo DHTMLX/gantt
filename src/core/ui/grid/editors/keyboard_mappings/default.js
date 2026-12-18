@@ -1,3 +1,19 @@
+const KIT_OVERLAY_SELECTOR = ".dhx_ui_popup, .dhx_ui_popup_modal";
+
+function closeOnOutsideMouseDown(controller, gantt) {
+	var doc = gantt.$root ? gantt.$root.ownerDocument : document;
+
+	gantt.event(doc, "mousedown", function (e) {
+		var target = e.target;
+		var isOutside = controller.isVisible() && !gantt.$container.contains(target) &&
+			!(target.closest && target.closest(KIT_OVERLAY_SELECTOR));
+
+		if (isOutside) {
+			controller.save();
+		}
+	}, true);
+}
+
 export default {
 	init: function (controller, grid) {
 		var gantt = grid.$gantt;
@@ -16,6 +32,10 @@ export default {
 				}
 				return false;
 			}
+
+			if (cell && controller.isVisible()) {
+				controller.save();
+			}
 			return true;
 		});
 
@@ -28,6 +48,8 @@ export default {
 				}
 				return true;
 			});
+
+			closeOnOutsideMouseDown(controller, gantt);
 		}
 
 		gantt.attachEvent("onEmptyClick", function () {

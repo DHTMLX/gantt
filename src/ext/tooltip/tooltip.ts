@@ -25,6 +25,7 @@ export class Tooltip {
 	private _root: HTMLElement;
 	private _popup: Popup;
 	private _position: any;
+	private _lastShowEvent?: MouseEvent;
 
 	constructor(gantt: any){
 		this._gantt = gantt;
@@ -61,14 +62,21 @@ export class Tooltip {
 		return this;
 	}
 
+	/** @internal */
+	isShowingFor(event: MouseEvent): boolean {
+		return this._lastShowEvent === event && this._popup.isVisible();
+	}
+
 	show(left: number, top: number): Tooltip;
 	show(event: MouseEvent): Tooltip;
 	show(left: number | MouseEvent, top?: number): Tooltip {
 		const gantt = this._gantt;
 		const position = this._position;
+		this._lastShowEvent = undefined;
 
 		if (this._isLikeMouseEvent(left)) {
 			const event = left as MouseEvent;
+			this._lastShowEvent = event;
 			position.type = "cursor";
 			position.x = event.clientX;
 			position.y = event.clientY;
@@ -91,6 +99,7 @@ export class Tooltip {
 	}
 
 	hide() : Tooltip{
+		this._lastShowEvent = undefined;
 		this._popup.hide();
 		this._gantt._waiAria.tooltipHiddenAttr(this.getNode());
 		return this;
